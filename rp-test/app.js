@@ -969,6 +969,19 @@ function handleBarcode(raw){
 
   if(!r || !read) return;
 
+  // 2026-11-29：確認の画面が出ている間に読んだとき、画面の裏で OK・完了にしない
+  const md = $("modal");
+  if(md && !md.classList.contains("hidden")){
+    const isMismatchScreen = ($("modalTitle").textContent || "") === "登録済みバーコードと違います";
+    if(!isMismatchScreen){
+      return; // ほかの画面（管理者確認・保留・数量など）のときは使わない
+    }
+    if(isAllowedBarcodeForSku(r.sku, read)){
+      closeModal(); // 合っていた → 画面を閉じて、ふつうに OK（「✓ 一致」が見える）
+    }
+    // 合っていない → 今までどおり「違います」の画面（今回読取が新しい番号になる）
+  }
+
   state.lastReadBarcode = read;
   $("readValue").textContent = read;
 
