@@ -375,6 +375,14 @@ show("itemView");
 focusBarcodeInput();
 }
 
+// 2026-11-30：OK のあと次へ進むまでの間（0.6〜1秒）に読んだものは使わない
+// （前は、この間の余分な読み取りで「違います」が出て、その裏で検品完了に進んでいた）
+let rpNextItemTimer = null;
+function rpScheduleNextItem(ms){
+  clearTimeout(rpNextItemTimer);
+  state.movingToNext = true;
+  rpNextItemTimer = setTimeout(()=>{ state.movingToNext = false; goNextItem(); }, ms);
+}
 function goNextItem(){const n=firstPendingIndex();if(n>=0){state.currentIndex=n;renderItem()}else renderComplete()}
 function markOk(r,method,read,qty){
   const t=nowText();
@@ -476,7 +484,7 @@ function completeAdminBarcodeDecision(r, read, master, adminCode, decision, qty)
     );
   }
 
-  setTimeout(goNextItem, 800);
+  rpScheduleNextItem( 800);
 }
 
 function showAdminBarcodeDecisionQuantityModal(r, read, master, adminCode, decision){
@@ -969,6 +977,12 @@ function handleBarcode(raw){
 
   if(!r || !read) return;
 
+  // 2026-11-30：OK のあと次へ進むまでの間に読んだものは使わない
+  if(state.movingToNext){
+    if($("barcodeInput")) $("barcodeInput").value = "";
+    return;
+  }
+
   // 2026-11-29：確認の画面が出ている間に読んだとき、画面の裏で OK・完了にしない
   const md = $("modal");
   if(md && !md.classList.contains("hidden")){
@@ -1022,7 +1036,7 @@ function handleBarcode(raw){
   }else{
     markOk(r, "barcode", read, "1");
     showMsg("itemMsg", `✓ 一致　読取値：${read}`, true);
-setTimeout(goNextItem, 1000);
+rpScheduleNextItem( 1000);
   }
 }
 function showModal(t,b,acts){$("modalTitle").textContent=t;$("modalBody").innerHTML=b;$("modalActions").innerHTML="";acts
@@ -1294,7 +1308,7 @@ function showNoBarcodeRegister(r, read){
           state.aliasMap.set(r.sku, arr);
 
           showMsg("itemMsg", "初回バーコードとして記録しました", true);
-          setTimeout(goNextItem, 800);
+          rpScheduleNextItem( 800);
         }
       },
       {label:"再スキャン",onClick:()=>{
@@ -1369,7 +1383,7 @@ function showQuantityModalForNoBarcode(r, read){
           state.aliasMap.set(r.sku, arr);
 
           showMsg("itemMsg", "初回バーコードとして記録しました", true);
-          setTimeout(goNextItem, 600);
+          rpScheduleNextItem( 600);
         }
       },
       {
@@ -1444,7 +1458,7 @@ function showQuantityModal(r, mode="auto"){
         }
 
         showMsg("itemMsg","✓ 数量一致",true);
-        setTimeout(goNextItem,600);
+        rpScheduleNextItem(600);
       }},
       {label:"保留", kind:"danger", onClick:()=>{ closeModal(); showHoldModal(r); }},
       {label:"キャンセル", onClick:()=>{ closeModal(); focusBarcodeInput(); }}
@@ -2652,7 +2666,7 @@ $("manualBtn").onclick=()=>{
     state.lastReadBarcode="";
     markOk(r,"manual","","1");
     showMsg("itemMsg","手動確認OK",true);
-    setTimeout(goNextItem,600);
+    rpScheduleNextItem(600);
   }
 };
 
@@ -2720,7 +2734,7 @@ $("confirmQtyBtn").onclick=()=>{const r=state.currentItems[state.currentIndex],n
 if(!$("checkedQtyInput").value)return showMsg("itemMsg","確認数量を入力してください");
 if(need!==checked)return showMsg("itemMsg","数量が一致しません。保留処理を行ってください。");
 markOk(r,state.lastReadBarcode?"barcode":"manual",state.lastReadBarcode,checked);
-showMsg("itemMsg","✓ 数量一致",true);setTimeout(goNextItem,600)};
+showMsg("itemMsg","✓ 数量一致",true);rpScheduleNextItem(600)};
 $("saveResultBtn").onclick = downloadBatchCsv;
 if($("clearLocalResultsBtn")){
   $("clearLocalResultsBtn").onclick = clearLocalResultsAdmin;
