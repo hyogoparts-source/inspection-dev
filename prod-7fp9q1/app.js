@@ -1626,7 +1626,9 @@ const RESULT_HEADERS = [
   "same_item_confirmed",
   "approved_at",
   // 段階7：実際に読んだ送り状番号（監査用。invoice_no は代表の番号）
-  "scanned_invoice_no"
+  "scanned_invoice_no",
+  // 2026-12-03 device name (ピンク・水色 etc.) at CSV export; appended column, existing columns unchanged
+  "device_name"
 ];
 
 function getLocalProgress(){
@@ -1999,10 +2001,14 @@ function getUnexportedResultRows(){
 
 // 指定された行だけでCSVを作る
 function buildBatchResultCsv(rows){
+  // 2026-12-03 device_name = this phone name when the CSV is made (not stored per row)
+  const deviceName = getDeviceName();
   return [
     RESULT_HEADERS.join(","),
     ...rows.map(row =>
-      RESULT_HEADERS.map(header => csvEscape(row[header])).join(",")
+      RESULT_HEADERS.map(header =>
+        csvEscape(header === "device_name" ? deviceName : row[header])
+      ).join(",")
     )
   ].join("\r\n");
 }
