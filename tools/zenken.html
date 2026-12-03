@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>端末内の結果を全部保存</title>
+<style>body{font-family:sans-serif;margin:16px;font-size:18px}button{font-size:20px;padding:14px 18px;width:100%;margin:8px 0}#msg{margin-top:12px;white-space:pre-wrap}</style>
+</head><body>
+<h2>端末内の検品結果を全部CSVに保存（調査用）</h2>
+<p>この画面は、スマホの中の検品結果を読むだけです。結果を消したり変えたりしません。<br>
+保存したファイルは、PCの取込では読まれない名前（zenken_…）になります。</p>
+<div id="info"></div>
+<button id="btnProd">本番の結果を全部保存</button>
+<button id="btnRp">テスト用（rp-test）の結果を全部保存</button>
+<div id="msg"></div>
+<script>
+const H=["result_id","invoice_no","invoice_status","order_no","line_no","sku","read_barcode","master_barcode","quantity","checked_quantity","status","hold_reason","staff_code","admin_staff_code","check_method","barcode_register_flag","admin_review_required","started_at","checked_at","completed_at","memo","barcode_action","register_barcode","existing_owner_skus","owner_ref_status","same_item_confirmed","approved_at","scanned_invoice_no","device_name"];
+const SITES={prod:{key:"hyogo_parts_inspection_7fp9q1_results_v1",exp:"hyogo_parts_inspection_7fp9q1_exported_at_v1",dev:"hyogo_parts_inspection_7fp9q1_device_name_v1"},
+             rp:{key:"hyogo_parts_inspection_rptest_results_v1",exp:"hyogo_parts_inspection_rptest_exported_at_v1",dev:"hyogo_parts_inspection_rptest_device_name_v1"}};
+function rows(s){try{return JSON.parse(localStorage.getItem(SITES[s].key)||"[]")}catch(e){return null}}
+function get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
+function esc(v){v=v==null?"":String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function info(){let t="";for(const s of ["prod","rp"]){const r=rows(s);t+=(s==="prod"?"本番":"テスト用")+"："+(r===null?"読めません":r.length+"行")+"（端末の名前："+(get(SITES[s].dev)||"なし")+"、最後に確認した保存："+(get(SITES[s].exp)||"なし")+"）<br>"}document.getElementById("info").innerHTML=t}
+function save(s){const r=rows(s);if(!r||!r.length){document.getElementById("msg").textContent="結果がありません。";return}
+ const dev=get(SITES[s].dev);const csv="\uFEFF"+[H.join(","),...r.map(x=>H.map(h=>esc(h==="device_name"?dev:x[h])).join(","))].join("\r\n");
+ const d=new Date(),p=n=>String(n).padStart(2,"0");
+ const name="zenken_"+s+"_"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"_"+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+".csv";
+ const u=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+ document.getElementById("msg").textContent="保存しました："+name+"（"+r.length+"行）\nこのファイル名を教えてください。";}
+document.getElementById("btnProd").onclick=()=>save("prod");document.getElementById("btnRp").onclick=()=>save("rp");info();
+</script></body></html>
