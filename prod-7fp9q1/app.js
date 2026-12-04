@@ -1886,7 +1886,7 @@ function updateSaveResultButton(){
     return;
   }
 
-  const rows = getUnexportedResultRows();
+  const rows = getExportRows();
   const last = getLastExport();
 
   saveBtn.disabled = false;
@@ -1999,6 +1999,27 @@ function getUnexportedResultRows(){
 }
 
 
+// 2026-12-04 resend: a CSV with new rows also carries today's OK rows that were already exported,
+// so a file that never reached the PC is covered by the next file. The PC skips rows it already has.
+// HOLD rows are not resent (the PC may have changed them by hand). Nothing is sent when there are no new rows.
+function getExportRows(){
+  const exportedAt = getExportedAt();
+  const isNew = row => {
+    const completedAt = String(row.completed_at || "");
+    return !exportedAt || completedAt === "" || completedAt > exportedAt;
+  };
+  const all = getLocalResults();
+  if(!all.some(isNew)){
+    return [];
+  }
+  const today = nowText().slice(0, 10);
+  return all.filter(row =>
+    isNew(row) ||
+    (String(row.completed_at || "").slice(0, 10) === today &&
+     String(row.invoice_status || "").toUpperCase() === "OK")
+  );
+}
+
 // 指定された行だけでCSVを作る
 function buildBatchResultCsv(rows){
   // 2026-12-03 device_name = this phone name when the CSV is made (not stored per row)
@@ -2037,7 +2058,8 @@ function buildResultStaffCodeText(rows){
 function downloadBatchCsv(){
   // renderComplete()ですでに端末内保存されているため、
   // ここでは再保存してcompleted_atを変更しない
-  const rows = getUnexportedResultRows();
+  const rows = getExportRows();
+  const newCount = getUnexportedResultRows().length;
 
   if(rows.length === 0){
     // 直前のCSVがあれば、同じ内容で再保存できるようにする
@@ -2098,7 +2120,7 @@ function downloadBatchCsv(){
 
   showMsg(
     "saveMsg",
-    `${rows.length}件の検品結果CSVの保存処理を開始しました。ファイルがあることを確認してください。`,
+    `${newCount}件の検品結果CSVの保存処理を開始しました（今日の出力済みの分も入っています）。ファイルがあることを確認してください。`,
     true
   );
 
